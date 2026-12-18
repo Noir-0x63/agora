@@ -184,7 +184,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
       <div className="glass-panel auth-card">
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <Lock size={20} color="var(--text-primary)" />
-          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Cohort</h1>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Agora</h1>
         </div>
         <p style={{ margin: "0 0 18px", color: "var(--text-secondary)", fontSize: 13 }}>
           Salas de estudio colaborativas con cifrado de extremo a extremo.

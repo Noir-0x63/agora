@@ -35,7 +35,7 @@ export const App: React.FC = () => {
     return (
       <div className="center-screen">
         <span style={{ color: "var(--text-secondary)", fontSize: 14 }}>
-          Cargando Cohort...
+          Cargando Agora...
         </span>
       </div>
     );

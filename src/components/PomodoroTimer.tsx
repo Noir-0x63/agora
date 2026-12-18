@@ -67,7 +67,7 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({ pomodoroMap, isLea
           toast(msg, "success");
 
           if ("Notification" in window && Notification.permission === "granted") {
-            new Notification("Cohort — Pomodoro", { body: msg });
+            new Notification("Agora — Pomodoro", { body: msg });
           }
 
           // Solo un cliente (líder determinista) muta el Y.Map para evitar doble cambio de fase

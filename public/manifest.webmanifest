@@ -1,6 +1,6 @@
 {
-  "name": "Cohort — Collaborative Study Platform",
-  "short_name": "Cohort",
+  "name": "Agora — Collaborative Study Platform",
+  "short_name": "Agora",
   "description": "Self-hosted, end-to-end encrypted collaborative study platform for small groups: shared whiteboard, documents, notes, flashcards, Pomodoro, chat and peer-to-peer voice.",
   "id": "/",
   "start_url": "/?source=pwa",
