@@ -71,7 +71,7 @@ export async function unwrapRoomKey(
     wrappingKey,
     new Uint8Array(data)
   );
-  return crypto.subtle.importKey("raw", rawKey, ENC_ALGO, false, ["encrypt", "decrypt"]);
+  return crypto.subtle.importKey("raw", rawKey, ENC_ALGO, true, ["encrypt", "decrypt"]);
 }
 
 // 5. Cifrar/Descifrar cualquier carga útil (chat, deltas Yjs, blobs PDF)

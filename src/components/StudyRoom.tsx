@@ -9,6 +9,8 @@ import {
   Users,
   WifiOff,
   RefreshCw,
+  Film,
+  Phone,
 } from "lucide-react";
 import { api, EncryptedEventRecord, RoomMemberRecord, RoomRecord, UserInfo } from "../api/client";
 import { StoredIdentity } from "../crypto/keyStore";
@@ -21,6 +23,7 @@ import { Whiteboard } from "./Whiteboard";
 import { DocViewer } from "./DocViewer";
 import { NotesEditor } from "./NotesEditor";
 import { FlashcardsPanel } from "./FlashcardsPanel";
+import { VideoSyncPanel } from "./VideoSyncPanel";
 import { PomodoroTimer } from "./PomodoroTimer";
 import { ChatPanel, DecryptedChatMessage } from "./ChatPanel";
 import { VoiceBar } from "./VoiceBar";
@@ -35,7 +38,7 @@ interface StudyRoomProps {
   onExit: () => void;
 }
 
-type TabKey = "whiteboard" | "doc" | "notes" | "flashcards";
+type TabKey = "whiteboard" | "doc" | "notes" | "flashcards" | "video";
 
 function applyChatActionToList(
   list: DecryptedChatMessage[],
@@ -591,11 +594,30 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
           >
             <Layers size={14} /> <span className="tab-label">Flashcards</span>
           </button>
+          <button
+            className={`btn ${tab === "video" ? "btn-active" : "btn-ghost"}`}
+            onClick={() => {
+              setTab("video");
+              setChatOpen(true);
+              setUnreadCount(0);
+            }}
+          >
+            <Film size={14} /> <span className="tab-label">Video</span>
+          </button>
         </nav>
 
         <div className="topbar-group">
           {studyState && (
             <PomodoroTimer pomodoroMap={studyState.pomodoro} isLeader={isPomodoroLeader} />
+          )}
+          {!inVoice && (
+            <button
+              className="btn btn-icon"
+              onClick={() => handleJoinVoice()}
+              title="Unirse a voz P2P"
+            >
+              <Phone size={15} />
+            </button>
           )}
           <button className="btn" onClick={() => setSettingsOpen(true)} title="Sala y miembros">
             <Users size={14} /> {members.length || 1}
@@ -643,6 +665,9 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
           {studyState && tab === "doc" && (
             <DocViewer
               docViewer={studyState.docViewer}
+              codeText={studyState.codeText}
+              codeMeta={studyState.codeMeta}
+              roomId={room.id}
               docLibrary={studyState.docLibrary}
               annotations={studyState.annotations}
               roomKey={roomKey}
@@ -655,6 +680,16 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
           )}
           {studyState && tab === "flashcards" && (
             <FlashcardsPanel flashcards={studyState.flashcards} roomId={room.id} />
+          )}
+          {studyState && tab === "video" && (
+            <VideoSyncPanel
+              videoPlayer={studyState.videoPlayer}
+              videoLibrary={studyState.videoLibrary}
+              roomKey={roomKey}
+              keyRing={keyRing}
+              keyEpoch={room.key_epoch || 1}
+              user={user}
+            />
           )}
 
           <VoiceBar

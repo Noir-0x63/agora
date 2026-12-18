@@ -4,8 +4,10 @@ import Database from "better-sqlite3";
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || "./data");
 export const BLOB_DIR = path.join(DATA_DIR, "blobs");
+export const VIDEO_DIR = path.join(DATA_DIR, "videos");
 
 fs.mkdirSync(BLOB_DIR, { recursive: true });
+fs.mkdirSync(VIDEO_DIR, { recursive: true });
 
 const dbPath = path.join(DATA_DIR, "study.db");
 export const db = new Database(dbPath);

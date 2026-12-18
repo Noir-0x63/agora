@@ -17,11 +17,14 @@ import {
   Trash2,
   Edit3,
   Check,
+  Code,
+  FileText,
 } from "lucide-react";
 import type * as Y from "yjs";
 import { api, UserInfo } from "../api/client";
 import { decryptBytes, encryptBytes } from "../crypto/e2ee";
 import type { DocAnnotation, DocLibraryEntry } from "../study/sync";
+import { CodeEditor } from "./CodeEditor";
 import { useToast } from "./ToastProvider";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -33,6 +36,9 @@ interface DocViewerProps {
   docViewer: Y.Map<any>;
   docLibrary: Y.Array<DocLibraryEntry>;
   annotations: Y.Array<DocAnnotation>;
+  codeText: Y.Text;
+  codeMeta: Y.Map<any>;
+  roomId: string;
   roomKey: CryptoKey;
   keyRing: Map<number, CryptoKey>;
   user: UserInfo;
@@ -42,11 +48,15 @@ export const DocViewer: React.FC<DocViewerProps> = ({
   docViewer,
   docLibrary,
   annotations,
+  codeText,
+  codeMeta,
+  roomId,
   roomKey,
   keyRing,
   user,
 }) => {
   const { toast } = useToast();
+  const [editorMode, setEditorMode] = useState<"doc" | "code">("doc");
   const [blobId, setBlobId] = useState<string | null>(null);
   const [filename, setFilename] = useState("");
   const [isMarkdown, setIsMarkdown] = useState(false);
@@ -471,6 +481,22 @@ export const DocViewer: React.FC<DocViewerProps> = ({
     >
       <div className="doc-header">
         <div className="topbar-group">
+          <button
+            type="button"
+            className={`btn ${editorMode === "code" ? "btn-primary" : ""}`}
+            onClick={() =>
+              setEditorMode((m) => (m === "doc" ? "code" : "doc"))
+            }
+            title={
+              editorMode === "doc"
+                ? "Cambiar a editor de código"
+                : "Volver a modo documento"
+            }
+          >
+            {editorMode === "doc" ? <Code size={14} /> : <FileText size={14} />}
+            {editorMode === "doc" ? "Modo Código" : "Modo Documento"}
+          </button>
+          {editorMode === "doc" && (
           <label className="btn btn-primary" style={{ cursor: "pointer" }}>
             <FileUp size={14} /> Subir PDF / MD
             <input
@@ -484,6 +510,7 @@ export const DocViewer: React.FC<DocViewerProps> = ({
               }}
             />
           </label>
+          )}
 
           <button
             className={`btn ${showLibrary ? "btn-active" : ""}`}
@@ -656,6 +683,16 @@ export const DocViewer: React.FC<DocViewerProps> = ({
         </div>
       )}
 
+      {editorMode === "code" ? (
+        <div className="doc-body">
+          <CodeEditor
+            roomId={roomId}
+            codeText={codeText}
+            codeMeta={codeMeta}
+            username={user.username}
+          />
+        </div>
+      ) : (
       <div className="doc-body">
         {draggingOver && (
           <div
@@ -869,6 +906,7 @@ export const DocViewer: React.FC<DocViewerProps> = ({
           </aside>
         )}
       </div>
+      )}
     </div>
   );
 };

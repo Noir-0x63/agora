@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type http from "node:http";
-import { db, BLOB_DIR } from "./db.js";
+import { db, BLOB_DIR, VIDEO_DIR } from "./db.js";
 import {
   clearSessionCookie,
   createSessionToken,
@@ -12,8 +12,10 @@ import {
   verifyPassword,
 } from "./auth.js";
 import { notifyRoomDeleted, notifyRoomKeyRotated } from "./ws.js";
+import { executeInPodman, isSupportedLanguage } from "./executor.js";
 
 const MAX_BLOB_BYTES = 50 * 1024 * 1024; // 50 MB
+const MAX_VIDEO_BYTES = 250 * 1024 * 1024; // 250 MB
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function sendJson(res: http.ServerResponse, status: number, data: unknown): void {
@@ -121,6 +123,108 @@ export async function handleApiRequest(
         "Cache-Control": "private, max-age=31536000, immutable",
       });
       fs.createReadStream(filePath).pipe(res);
+      return true;
+    }
+
+    if (method === "DELETE" && pathname.startsWith("/api/videos/")) {
+      const session = getSessionFromRequest(req);
+      if (!session) {
+        sendJson(res, 401, { error: "Unauthorized" });
+        return true;
+      }
+      const id = path.basename(pathname.slice("/api/videos/".length));
+      if (!UUID_RE.test(id)) {
+        sendJson(res, 400, { error: "Invalid video ID" });
+        return true;
+      }
+      const filePath = path.join(VIDEO_DIR, id);
+      fs.rmSync(filePath, { force: true });
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    // Videos cifrados persistentes en VIDEO_DIR
+    if (method === "POST" && pathname === "/api/videos") {
+      const session = getSessionFromRequest(req);
+      if (!session) {
+        sendJson(res, 401, { error: "Unauthorized" });
+        return true;
+      }
+
+      const videoId = crypto.randomUUID();
+      const targetPath = path.join(VIDEO_DIR, videoId);
+      const out = fs.createWriteStream(targetPath);
+      let size = 0;
+      let aborted = false;
+
+      req.on("data", (chunk: Buffer) => {
+        if (aborted) return;
+        size += chunk.length;
+        if (size > MAX_VIDEO_BYTES) {
+          aborted = true;
+          req.unpipe(out);
+          out.destroy();
+          fs.rmSync(targetPath, { force: true });
+          if (!res.headersSent) {
+            res.writeHead(413, { "Content-Type": "text/plain" }).end("Video too large");
+          }
+          req.destroy();
+        }
+      });
+
+      req.pipe(out);
+      out.on("finish", () => {
+        if (!aborted && !res.headersSent) {
+          sendJson(res, 201, { videoId, size });
+        }
+      });
+      out.on("error", () => {
+        fs.rmSync(targetPath, { force: true });
+        if (!res.headersSent) sendJson(res, 500, { error: "Upload failed" });
+      });
+      return true;
+    }
+
+    if (method === "GET" && pathname.startsWith("/api/videos/")) {
+      const session = getSessionFromRequest(req);
+      if (!session) {
+        sendJson(res, 401, { error: "Unauthorized" });
+        return true;
+      }
+      const id = path.basename(pathname.slice("/api/videos/".length));
+      if (!UUID_RE.test(id)) {
+        sendJson(res, 400, { error: "Invalid video ID" });
+        return true;
+      }
+      const filePath = path.join(VIDEO_DIR, id);
+      if (!fs.existsSync(filePath)) {
+        sendJson(res, 404, { error: "Video not found" });
+        return true;
+      }
+      const stat = fs.statSync(filePath);
+      res.writeHead(200, {
+        "Content-Type": "application/octet-stream",
+        "Content-Length": String(stat.size),
+        "Cache-Control": "private, max-age=31536000, immutable",
+      });
+      fs.createReadStream(filePath).pipe(res);
+      return true;
+    }
+
+    if (method === "DELETE" && pathname.startsWith("/api/videos/")) {
+      const session = getSessionFromRequest(req);
+      if (!session) {
+        sendJson(res, 401, { error: "Unauthorized" });
+        return true;
+      }
+      const id = path.basename(pathname.slice("/api/videos/".length));
+      if (!UUID_RE.test(id)) {
+        sendJson(res, 400, { error: "Invalid video ID" });
+        return true;
+      }
+      const filePath = path.join(VIDEO_DIR, id);
+      fs.rmSync(filePath, { force: true });
+      sendJson(res, 200, { ok: true });
       return true;
     }
 
@@ -753,6 +857,43 @@ export async function handleApiRequest(
       }));
 
       sendJson(res, 200, { events, hasMore });
+      return true;
+    }
+
+    // Ejecutar código en sandbox Podman
+    const execMatch = pathname.match(/^\/api\/rooms\/([^/]+)\/execute$/);
+    if (execMatch && method === "POST") {
+      const session = getSessionFromRequest(req);
+      if (!session) {
+        sendJson(res, 401, { error: "Not authenticated" });
+        return true;
+      }
+      const roomId = execMatch[1];
+      const member = db
+        .prepare("SELECT 1 FROM room_members WHERE room_id = ? AND user_id = ?")
+        .get(roomId, session.userId);
+      if (!member) {
+        sendJson(res, 403, { error: "Not a member of this room" });
+        return true;
+      }
+      const body = await readJsonBody<{ language?: string; code?: string }>(req);
+      const language = (body.language || "").toLowerCase().trim();
+      const code = typeof body.code === "string" ? body.code : "";
+      if (!isSupportedLanguage(language)) {
+        sendJson(res, 400, { error: "Unsupported language" });
+        return true;
+      }
+      if (!code.trim()) {
+        sendJson(res, 400, { error: "Empty code" });
+        return true;
+      }
+      try {
+        const result = await executeInPodman(language, code);
+        sendJson(res, 200, result);
+      } catch (err: any) {
+        const status = typeof err?.status === "number" ? err.status : 500;
+        sendJson(res, status, { error: err?.message || "Execution failed" });
+      }
       return true;
     }
 

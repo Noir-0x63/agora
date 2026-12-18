@@ -228,4 +228,95 @@ export const api = {
     }
     return out;
   },
+
+  async uploadEncryptedVideo(
+    bytes: Uint8Array,
+    onProgress?: (pct: number) => void
+  ): Promise<{ videoId: string; size: number }> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/videos");
+      xhr.withCredentials = true;
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      if (onProgress) {
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            onProgress(Math.round((ev.loaded / ev.total) * 100));
+          }
+        };
+      }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText));
+          } catch {
+            reject(new Error("Respuesta inválida del servidor"));
+          }
+        } else {
+          reject(new Error(xhr.responseText || `Error ${xhr.status}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Error de red al subir video"));
+      xhr.send(new Blob([bytes as BlobPart]));
+    });
+  },
+
+  async downloadEncryptedVideo(
+    videoId: string,
+    onProgress?: (pct: number) => void
+  ): Promise<Uint8Array> {
+    const res = await fetch(`/api/videos/${encodeURIComponent(videoId)}`, {
+      credentials: "include",
+    });
+    if (!res.ok) {
+      throw new Error("No se pudo descargar el video cifrado");
+    }
+    const contentLength = Number(res.headers.get("content-length") || "0");
+    if (!res.body || !contentLength || !onProgress) {
+      return new Uint8Array(await res.arrayBuffer());
+    }
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        received += value.length;
+        onProgress(Math.min(100, Math.round((received / contentLength) * 100)));
+      }
+    }
+    const out = new Uint8Array(received);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.length;
+    }
+    return out;
+  },
+
+  async deleteEncryptedVideo(videoId: string): Promise<{ ok: boolean }> {
+    return apiJson(`/api/videos/${encodeURIComponent(videoId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  async executeCode(
+    roomId: string,
+    language: string,
+    code: string
+  ): Promise<{
+    stdout: string;
+    stderr: string;
+    exitCode: number | null;
+    timedOut: boolean;
+    durationMs: number;
+    language: string;
+  }> {
+    return apiJson(`/api/rooms/${encodeURIComponent(roomId)}/execute`, {
+      method: "POST",
+      body: JSON.stringify({ language, code }),
+    });
+  },
 };

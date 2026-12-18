@@ -83,6 +83,10 @@ export const VoiceBar: React.FC<VoiceBarProps> = ({
     return "var(--warning)";
   };
 
+  if (!inVoice) {
+    return null;
+  }
+
   return (
     <div className="voice-bar-anchor">
       {settingsOpen && inVoice && (

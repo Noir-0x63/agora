@@ -53,10 +53,25 @@ export interface FlashcardItem {
   back: string;
 }
 
+export interface VideoLibraryEntry {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  iv: number[];
+  keyEpoch: number;
+  uploadedBy: string;
+  uploadedAt: number;
+}
+
 export interface StudyRoomState {
   doc: Y.Doc;
   strokes: Y.Array<WhiteboardItem>;
   docViewer: Y.Map<any>;
+  codeText: Y.Text;
+  codeMeta: Y.Map<any>;
+  videoPlayer: Y.Map<any>;
+  videoLibrary: Y.Array<VideoLibraryEntry>;
   docLibrary: Y.Array<DocLibraryEntry>;
   annotations: Y.Array<DocAnnotation>;
   notes: Y.Text;
@@ -137,6 +152,10 @@ export function createStudySync(
     doc,
     strokes: doc.getArray<WhiteboardItem>("whiteboard_strokes"),
     docViewer: doc.getMap("doc_viewer"),
+    codeText: doc.getText("code_editor"),
+    codeMeta: doc.getMap("code_meta"),
+    videoPlayer: doc.getMap("video_player"),
+    videoLibrary: doc.getArray<VideoLibraryEntry>("video_library"),
     docLibrary: doc.getArray<DocLibraryEntry>("doc_library"),
     annotations: doc.getArray<DocAnnotation>("doc_annotations"),
     notes: doc.getText("shared_notes"),
