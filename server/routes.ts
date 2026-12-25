@@ -11,7 +11,7 @@ import {
   setSessionCookie,
   verifyPassword,
 } from "./auth.js";
-import { notifyRoomDeleted, notifyRoomKeyRotated } from "./ws.js";
+import { disconnectUserFromRoom, notifyRoomDeleted, notifyRoomKeyRotated } from "./ws.js";
 import { executeInPodman, isSupportedLanguage } from "./executor.js";
 
 const MAX_BLOB_BYTES = 50 * 1024 * 1024; // 50 MB
@@ -635,6 +635,7 @@ export async function handleApiRequest(
         roomId,
         session.userId
       );
+      disconnectUserFromRoom(roomId, session.userId);
       sendJson(res, 200, { ok: true });
       return true;
     }

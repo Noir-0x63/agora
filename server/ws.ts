@@ -64,6 +64,16 @@ export function notifyRoomKeyRotated(roomId: string, kickedUserId?: string): voi
   }
 }
 
+export function disconnectUserFromRoom(roomId: string, userId: string): void {
+  const clients = rooms.get(roomId);
+  if (!clients) return;
+  for (const c of clients) {
+    if (c.userId === userId && c.ws.readyState === WebSocket.OPEN) {
+      c.ws.close(4003, "Left room");
+    }
+  }
+}
+
 export function notifyRoomDeleted(roomId: string): void {
   const clients = rooms.get(roomId);
   if (!clients) return;
@@ -168,6 +178,15 @@ export function setupWebSocketServer(server: http.Server): WebSocketServer {
         return;
       }
 
+      // Revalidar membresía activa antes de procesar eventos efímeros o persistentes
+      const activeMembership = db
+        .prepare("SELECT key_epoch FROM room_members WHERE room_id = ? AND user_id = ?")
+        .get(roomId, session.userId) as { key_epoch: number } | undefined;
+      if (!activeMembership) {
+        ws.close(4003, "Forbidden");
+        return;
+      }
+
       // 1. Eventos efímeros (puntero láser, señalización WebRTC, estado de voz, typing, presencia de notas)
       if (EPHEMERAL_TYPES.has(msg.type)) {
         if (msg.type === "voice_state") {
@@ -195,10 +214,7 @@ export function setupWebSocketServer(server: http.Server): WebSocketServer {
       if (PERSISTENT_TYPES.has(msg.type)) {
         if (!Array.isArray(msg.iv) || !Array.isArray(msg.ciphertext)) return;
 
-        const currentEpochRow = db
-          .prepare("SELECT key_epoch FROM room_members WHERE room_id = ? AND user_id = ?")
-          .get(roomId, session.userId) as { key_epoch: number } | undefined;
-        const keyEpoch = Number(msg.keyEpoch || currentEpochRow?.key_epoch || 1);
+        const keyEpoch = Number(msg.keyEpoch || activeMembership.key_epoch || 1);
 
         const now = Date.now();
         const info = db
