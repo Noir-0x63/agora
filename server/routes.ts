@@ -661,22 +661,23 @@ export async function handleApiRequest(
         return true;
       }
 
+      const existingMember = db
+        .prepare("SELECT 1 FROM room_members WHERE room_id = ? AND user_id = ?")
+        .get(roomId, body.targetUserId);
+      if (existingMember) {
+        sendJson(res, 409, { error: "El usuario ya es miembro de esta sala" });
+        return true;
+      }
+
       const addTx = db.transaction(() => {
         db.prepare(
           `INSERT INTO room_members (room_id, user_id, wrapped_room_key, key_sender_id, key_epoch)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(room_id, user_id) DO UPDATE SET
-             wrapped_room_key = excluded.wrapped_room_key,
-             key_sender_id = excluded.key_sender_id,
-             key_epoch = excluded.key_epoch`
+           VALUES (?, ?, ?, ?, ?)`
         ).run(roomId, body.targetUserId, body.wrappedRoomKey, session.userId, isMember.key_epoch);
 
         db.prepare(
-          `INSERT INTO room_key_epochs (room_id, user_id, key_epoch, wrapped_room_key, key_sender_id)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(room_id, user_id, key_epoch) DO UPDATE SET
-             wrapped_room_key = excluded.wrapped_room_key,
-             key_sender_id = excluded.key_sender_id`
+          `INSERT OR IGNORE INTO room_key_epochs (room_id, user_id, key_epoch, wrapped_room_key, key_sender_id)
+           VALUES (?, ?, ?, ?, ?)`
         ).run(roomId, body.targetUserId, isMember.key_epoch, body.wrappedRoomKey, session.userId);
       });
       addTx();
