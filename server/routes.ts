@@ -137,8 +137,16 @@ export async function handleApiRequest(
         sendJson(res, 400, { error: "Invalid video ID" });
         return true;
       }
+      const ownerRow = db
+        .prepare("SELECT uploader_id FROM videos WHERE id = ?")
+        .get(id) as { uploader_id: string } | undefined;
+      if (!ownerRow || ownerRow.uploader_id !== session.userId) {
+        sendJson(res, 403, { error: "Forbidden" });
+        return true;
+      }
       const filePath = path.join(VIDEO_DIR, id);
       fs.rmSync(filePath, { force: true });
+      db.prepare("DELETE FROM videos WHERE id = ?").run(id);
       sendJson(res, 200, { ok: true });
       return true;
     }
@@ -175,6 +183,11 @@ export async function handleApiRequest(
       req.pipe(out);
       out.on("finish", () => {
         if (!aborted && !res.headersSent) {
+          db.prepare("INSERT INTO videos (id, uploader_id, created_at) VALUES (?, ?, ?)").run(
+            videoId,
+            session.userId,
+            Date.now()
+          );
           sendJson(res, 201, { videoId, size });
         }
       });
@@ -208,23 +221,6 @@ export async function handleApiRequest(
         "Cache-Control": "private, max-age=31536000, immutable",
       });
       fs.createReadStream(filePath).pipe(res);
-      return true;
-    }
-
-    if (method === "DELETE" && pathname.startsWith("/api/videos/")) {
-      const session = getSessionFromRequest(req);
-      if (!session) {
-        sendJson(res, 401, { error: "Unauthorized" });
-        return true;
-      }
-      const id = path.basename(pathname.slice("/api/videos/".length));
-      if (!UUID_RE.test(id)) {
-        sendJson(res, 400, { error: "Invalid video ID" });
-        return true;
-      }
-      const filePath = path.join(VIDEO_DIR, id);
-      fs.rmSync(filePath, { force: true });
-      sendJson(res, 200, { ok: true });
       return true;
     }
 

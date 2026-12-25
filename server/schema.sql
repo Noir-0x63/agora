@@ -49,3 +49,10 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_room_time ON events(room_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS videos (
+  id TEXT PRIMARY KEY,
+  uploader_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE CASCADE
+);
