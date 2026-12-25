@@ -64,11 +64,12 @@ export function renderMarkdownWithLatex(source: string): string {
   });
 
   const rawHtml = marked.parse(protectedAll, { async: false }) as string;
-  const cleanHtml = DOMPurify.sanitize(rawHtml);
-
-  return cleanHtml.replace(/@@KATEX_TOKEN_(\d+)@@/g, (_, idxStr) => {
+  const combinedHtml = rawHtml.replace(/@@KATEX_TOKEN_(\d+)@@/g, (_, idxStr) => {
     return mathTokens[Number(idxStr)] ?? "";
   });
+
+  // Sanitizar SIEMPRE como paso final para impedir escape de atributos o mXSS tras sustituir KaTeX
+  return DOMPurify.sanitize(combinedHtml);
 }
 
 export const NotesEditor: React.FC<NotesEditorProps> = ({ notesText, ws, roomId }) => {
