@@ -104,7 +104,13 @@ export function setupWebSocketServer(server: http.Server): WebSocketServer {
   wss.on("close", () => clearInterval(heartbeat));
 
   wss.on("connection", (ws, req) => {
-    const session = getSessionFromRequest(req);
+    let session;
+    try {
+      session = getSessionFromRequest(req);
+    } catch {
+      ws.close(4001, "Unauthorized");
+      return;
+    }
     if (!session) {
       ws.close(4001, "Unauthorized");
       return;
