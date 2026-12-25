@@ -48,14 +48,17 @@ function applyChatActionToList(
     emoji?: string;
     text?: string;
   },
-  actorUsername: string
+  actorUsername: string,
+  actorUserId: string
 ): DecryptedChatMessage[] {
   return list.map((m) => {
     if (m.id !== action.targetMsgId) return m;
     if (action.action === "delete") {
+      if (m.senderId !== actorUserId) return m;
       return { ...m, deleted: true, text: undefined };
     }
     if (action.action === "edit" && action.text) {
+      if (m.senderId !== actorUserId) return m;
       return { ...m, text: action.text, edited: true };
     }
     if (action.action === "react" && action.emoji) {
@@ -204,10 +207,10 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
       sync: StudyRoomState
     ): Promise<{
       chatMsgs: DecryptedChatMessage[];
-      actions: Array<{ action: any; username: string }>;
+      actions: Array<{ action: any; username: string; senderId: string }>;
     }> => {
       const chatMsgs: DecryptedChatMessage[] = [];
-      const actions: Array<{ action: any; username: string }> = [];
+      const actions: Array<{ action: any; username: string; senderId: string }> = [];
 
       for (const ev of events) {
         if (ev.id > latestEventIdRef.current) latestEventIdRef.current = ev.id;
@@ -233,7 +236,7 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
         } else if (ev.type === "chat_action") {
           const payload = await decryptWithKeyRing<any>(ev.iv, ev.ciphertext, ev.keyEpoch);
           if (payload) {
-            actions.push({ action: payload, username: ev.senderUsername });
+            actions.push({ action: payload, username: ev.senderUsername, senderId: ev.senderId });
           }
         }
       }
@@ -285,7 +288,7 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
         const { chatMsgs, actions } = await decodeEventsBatch(chatRes.events, sync);
         let finalMsgs = chatMsgs;
         for (const a of actions) {
-          finalMsgs = applyChatActionToList(finalMsgs, a.action, a.username);
+          finalMsgs = applyChatActionToList(finalMsgs, a.action, a.username, a.senderId);
         }
         if (active) {
           setMessages(finalMsgs);
@@ -312,7 +315,7 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
             const existingIds = new Set(prev.map((m) => m.id));
             let merged = [...prev, ...chatMsgs.filter((m) => !existingIds.has(m.id))];
             for (const a of actions) {
-              merged = applyChatActionToList(merged, a.action, a.username);
+              merged = applyChatActionToList(merged, a.action, a.username, a.senderId);
             }
             return merged;
           });
@@ -373,7 +376,7 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
       } else if (msg.type === "chat_action") {
         const payload = await decryptWithKeyRing<any>(msg.iv, msg.ciphertext, msg.keyEpoch);
         if (payload) {
-          setMessages((prev) => applyChatActionToList(prev, payload, msg.senderUsername || "Par"));
+          setMessages((prev) => applyChatActionToList(prev, payload, msg.senderUsername || "Par", msg.senderId || ""));
         }
       } else if (msg.type === "rtc_offer" || msg.type === "rtc_answer" || msg.type === "rtc_ice") {
         await voiceRef.current?.handleSignal(msg);
@@ -472,7 +475,7 @@ export const StudyRoom: React.FC<StudyRoomProps> = ({
         const existingIds = new Set(prev.map((m) => m.id));
         let merged = [...chatMsgs.filter((m) => !existingIds.has(m.id)), ...prev];
         for (const a of actions) {
-          merged = applyChatActionToList(merged, a.action, a.username);
+          merged = applyChatActionToList(merged, a.action, a.username, a.senderId);
         }
         return merged;
       });
