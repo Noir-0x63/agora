@@ -4,9 +4,11 @@ import type http from "node:http";
 const SESSION_COOKIE = "study_session";
 const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7 días
 
-const JWT_SECRET =
-  process.env.JWT_SECRET ||
-  crypto.createHash("sha256").update(process.cwd() + "_dev_secret").digest("hex");
+const rawJwtSecret = process.env.JWT_SECRET?.trim();
+if (process.env.NODE_ENV === "production" && (!rawJwtSecret || rawJwtSecret.length < 32)) {
+  throw new Error("JWT_SECRET must be set to a random value (>= 32 chars) in production.");
+}
+const JWT_SECRET = rawJwtSecret || crypto.randomBytes(32).toString("hex");
 
 export interface SessionPayload {
   userId: string;

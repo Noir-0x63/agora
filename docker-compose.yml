@@ -5,7 +5,7 @@ services:
     environment:
       - PORT=3000
       - DATA_DIR=/app/data
-      - JWT_SECRET=${JWT_SECRET}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set in .env}
       - TURN_URL=${TURN_URL:-}
       - TURN_USER=${TURN_USER:-}
       - TURN_PASS=${TURN_PASS:-}
